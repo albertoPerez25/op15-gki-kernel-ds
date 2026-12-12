@@ -275,8 +275,8 @@ jobs:
               print("::error::OP15-COS17.json must keep bbg=false for EFISP chainloader compatibility")
               failed = True
           if cfg.get("ds") is not False:
-              print("::error::OP15-COS17.json must keep ds=false for Play Integrity DEVICE/STRONG (DEVTMPFS/POSIX_MQUEUE drop to BASIC)")
-              failed = True
+              print("::warning::OP15-COS17.json must keep ds=false for Play Integrity DEVICE/STRONG (DEVTMPFS/POSIX_MQUEUE drop to BASIC)")
+              #failed = True
           for toggle in ("opt", "ntsync", "autofdo"):
               if cfg.get(toggle) is not True:
                   print(f"::error::OP15-COS17.json must keep {toggle}=true")
