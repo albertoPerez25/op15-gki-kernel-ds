@@ -31,7 +31,7 @@ Every kernel toggle is driven by [`configs/a16/OP15-COS17.json`](../configs/a16/
 | Toggle | Setting | Purpose |
 |---|---|---|
 | `bore` | `true` | Burst-Oriented Response Enhancer (`sched_bore=1`) with sub-tick 2 ms `base_slice_ns` for 120 Hz compositor latency |
-| `adios` | `true` | Adaptive Deadline I/O Scheduler (`[adios]` default) |
+| `adios` | `false` | Disabled: ADIOS 3.1.9 can leave a request stranded in the scheduler on the single-queue USB mass-storage device, blocking exFAT/MediaProvider/FUSE. With it off, the stock GKI default picks `mq-deadline` for single-queue devices |
 | `damon` | `true` | Kernel Data Access Monitor (`CONFIG_DAMON*`) for proactive memory reclamation |
 | `opt` | `true` | Curated 6.12.69 patches: `dma-buf` sysfs stats kobject bypass, BORE 2 ms sub-tick base slice, MGLRU 1000 ms `min_ttl_ms`, `watermark_boost_factor=0`, `alarmtimer` min wakeup timeout, `pm_system_wakeup()` single `s2idle_wake()` transition, PCI `PME_TIMEOUT=4000`, `sched_schedstats` boot-time `init` write suppression, and non-ABI debug/rust trim (`PM_ADVANCED_DEBUG=n`, `KUNIT_DEBUGFS=n`, `PTDUMP_STAGE2_DEBUGFS=n`, `RUST_OVERFLOW_CHECKS=n`) |
 | `kasan` | `true` | Keeps `CONFIG_KASAN_HW_TAGS=y` so `kasan_flag_enabled` resolves for stock ColorOS 17 vendor modules while bootloader sets `kasan=off` |
@@ -46,12 +46,13 @@ Every kernel toggle is driven by [`configs/a16/OP15-COS17.json`](../configs/a16/
 
 ## Verification Gates
 
-1. **Resolved `.config` audit**: Asserts `CONFIG_SCHED_BORE=y`, `CONFIG_MQ_IOSCHED_ADIOS=y`, `CONFIG_DAMON=y`, `CONFIG_AUTOFDO_CLANG=y`, `CONFIG_NTSYNC=y`, `CONFIG_LIST_HARDENED=y`, and `CONFIG_KASAN_HW_TAGS=y`, plus negative guards keeping `CONFIG_DEVTMPFS`, `CONFIG_POSIX_MQUEUE`, and `CONFIG_USER_NS` off when `ds: false` and debugfs/overflow trims off when `opt: true`.
+1. **Resolved `.config` audit**: Asserts `CONFIG_SCHED_BORE=y`, `CONFIG_DAMON=y`, `CONFIG_AUTOFDO_CLANG=y`, `CONFIG_NTSYNC=y`, `CONFIG_LIST_HARDENED=y`, and `CONFIG_KASAN_HW_TAGS=y` (plus `CONFIG_MQ_IOSCHED_ADIOS=y` only when `adios: true`), plus negative guards keeping `CONFIG_DEVTMPFS`, `CONFIG_POSIX_MQUEUE`, and `CONFIG_USER_NS` off when `ds: false` and debugfs/overflow trims off when `opt: true`.
 2. **Binary `Image` checks**: Asserts `kasan_flag_enabled`, variant-specific builtin root hooks (`LSM hooks initialized.` for SukiSU-Ultra; `welcome to KernelSU version` + `Inline (SuSFS)` for KernelSU-Next), and `susfs is initialized!`.
 3. **KMI / ABI check**: `Image modules` emits `out/Module.symvers`, audited against `gki/aarch64/abi.stg` via `scripts/kmi-check.py` (`10,198` ABI symbols, `0` missing, `8` intentional `tcp_*` CRC shifts from `bbr3: true`: `tcp_done`, `tcp_poll`, `tcp_read_done`, `tcp_read_sock`, `tcp_recv_skb`, `tcp_sendmsg_locked`, `tcp_sock_set_cork`, `tcp_sock_set_nodelay`).
 
 ## Evaluated & Rejected
 
+- **`adios: true` on `OP15-COS17`**: Disabled after live reproduction on a USB-C exFAT pendrive (`SanDisk 256`, UAS `sdg`, single hardware queue). Under ADIOS 3.1.9 a request stayed allocated in the scheduler (`sched_tags busy=1`) without being dispatched to the driver (`tags busy=0`); exFAT lookups then blocked in `__bread_gfp`, holding `sbi->s_lock` and stalling MediaProvider/FUSE until another I/O kicked the queue. Same mount with `mq-deadline` scanned in 742 ms vs 26–291 s stalled (see project `filesystem_kernel_bug/docs/findings.md`). With `adios: false` the stock GKI elevator default selects `mq-deadline` for single-queue devices (the USB disk); multi-queue devices (UFS) use the stock GKI default unchanged.
 - **`ds: true` on `OP15-COS17` (`v2.3.0-r2`–`v2.3.0-r4`)**: Hardware-bisected on `CPH2747` to drop Play Integrity from `MEETS_STRONG_INTEGRITY` to `MEETS_BASIC_INTEGRITY` only (`CONFIG_DEVTMPFS=y` and `CONFIG_POSIX_MQUEUE=y` expose `nodev devtmpfs` and `nodev mqueue` in `/proc/filesystems`, whereas `SYSVIPC`, `PID_NS`, `NETFILTER_XT_MATCH_RECENT`, `NTSYNC`, `opt`, `BBRv3+FQ`, and `schedstats=0` pass `MEETS_STRONG_INTEGRITY`).
 - **`kasan: false`**: Breaks `kasan_flag_enabled` symbol resolution required by stock ColorOS 17 `vendor_boot` / `vendor_dlkm` modules.
 - **`bbg: true`**: Breaks EFISP bootloader-spoof chainloading on OnePlus 15.

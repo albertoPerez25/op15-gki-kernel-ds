@@ -1,6 +1,6 @@
 # OnePlus 15 (ColorOS 17) Kernel
 
-Custom `android16-6.12.69` kernel for the OnePlus 15 (`CPH2747` / `SM8850`) built with SukiSU-Ultra and KernelSU-Next variants, SUSFS `v2.3.0`, BORE, ADIOS, DAMON, NTSync, and BBRv3.
+Custom `android16-6.12.69` kernel for the OnePlus 15 (`CPH2747` / `SM8850`) built with SukiSU-Ultra and KernelSU-Next variants, SUSFS `v2.3.0`, BORE, mq-deadline, DAMON, NTSync, and BBRv3.
 
 - **Tested device & OS**: OnePlus 15 (`CPH2747` / `OP611FL1`), **ColorOS 17.0** (build `CPH2747_17.0.0.102(EX01)`
 
@@ -8,7 +8,7 @@ Custom `android16-6.12.69` kernel for the OnePlus 15 (`CPH2747` / `SM8850`) buil
 
 - [SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra) (`_SukiSU.zip`) and [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) (`_KSUN.zip`) compiled in-tree (`builtin`, with `lkm` available via workflow dispatch)
 - [SUSFS](https://gitlab.com/simonpunk/susfs4ksu) (`v2.3.0`, pinned at `c6788e2a21dc717beb7dd3a36b729b58bc909927`)
-- BORE CPU scheduler (2 ms sub-tick base slice), ADIOS I/O scheduler, MGLRU (1000 ms working-set `min_ttl_ms`), and DAMON memory reclaim
+- BORE CPU scheduler (2 ms sub-tick base slice), stock GKI I/O scheduling (`mq-deadline` on single-queue devices such as USB mass storage; ADIOS disabled), MGLRU (1000 ms working-set `min_ttl_ms`), and DAMON memory reclaim
 - Curated power, memory, and compositing patches (`opt`: `dma-buf` sysfs stats kobject bypass, `watermark_boost_factor=0`, `alarmtimer` min wakeup timeout, `s2idle` redundant wake suppression, PCI `PME_TIMEOUT=4000`)
 - NTSync (`CONFIG_NTSYNC=y`); Droidspaces kept off (`ds: false`) because `CONFIG_DEVTMPFS=y` and `CONFIG_POSIX_MQUEUE=y` drop Play Integrity (`MEETS_DEVICE_INTEGRITY`/`MEETS_STRONG_INTEGRITY`) to `MEETS_BASIC_INTEGRITY` only
 - Clang `-O2 -mcpu=oryon-1 -mno-outline` with AutoFDO (supports custom `kernel.afdo` URL/SHA-256 override) and MLGO (`lto: none`)
